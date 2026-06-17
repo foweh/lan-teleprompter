@@ -296,8 +296,8 @@
       <span id="fontSizeDisplay">48</span>
     </label>
     <label>步长
-      <input type="range" id="stepSlider" min="1" max="50" step="1" value="5" style="width:60px" />
-      <span id="stepDisplay">0.5%</span>
+      <input type="range" id="stepSlider" min="1" max="100" step="1" value="5" style="width:60px" />
+      <span id="stepDisplay">0.05%</span>
     </label>
     <button id="floatBtn" class="float-btn">🪟 悬浮</button>
     <button id="voiceBtn">🎙 跟读</button>
@@ -359,7 +359,9 @@
   let currentFontSize = 48;
   let scrollInterval = null;
   let scrollPosition = 0;
-  let scrollStep = 0.005; // 手机箭头每次滚动的步长（0.1%~5%，除以1000）
+  let scrollStep = 0.0005; // 长按连续滚动每帧步长（滑块 1-100 → /10000）
+  let scrollDirection = 0;  // -1=上滚, 0=停, 1=下滚（长按连续模式）
+  let scrollRAF = null;     // requestAnimationFrame ID
   let isFloating = false;
   let scripts = [];
   let currentScriptId = null;
@@ -407,7 +409,7 @@
         currentScriptId = data.currentScriptId || null;
         currentSpeed = data.speed || 1.0;
         currentFontSize = data.fontSize || 48;
-        scrollStep = data.step || 0.005;
+        scrollStep = data.step || 0.0005;
       } catch (e) {}
     }
     if (scripts.length === 0) {
@@ -510,7 +512,9 @@
   }
 
   function resetScroll() {
-    isPlaying = false; stopAutoScroll(); scrollPosition = 0; updateScroll(); updatePlayButtons();
+    isPlaying = false; stopAutoScroll(); scrollDirection = 0;
+    if (scrollRAF) { cancelAnimationFrame(scrollRAF); scrollRAF = null; }
+    scrollPosition = 0; updateScroll(); updatePlayButtons();
     sendCommand({ type: 'reset' });
   }
 
@@ -738,34 +742,45 @@
       case 'voiceToggle':
         if (voiceBtn) voiceBtn.click();
         break;
-      case 'scrollUp':
-        // 手机遥控：向上滚动（文字向下移动 → 回到前面的内容）
-        scrollPosition = Math.max(0, scrollPosition - scrollStep);
-        updateScroll();
+      case 'scrollStart':
+        // 手机长按：启动连续丝滑滚动
+        scrollDirection = data.dir === 'up' ? -1 : 1;
+        if (!scrollRAF) {
+          scrollRAF = requestAnimationFrame(function loop() {
+            if (scrollDirection === 0) { scrollRAF = null; return; }
+            scrollPosition += scrollDirection * scrollStep;
+            scrollPosition = Math.max(0, Math.min(1, scrollPosition));
+            updateScroll();
+            scrollRAF = requestAnimationFrame(loop);
+          });
+        }
         break;
-      case 'scrollDown':
-        // 手机遥控：向下滚动（文字向上移动 → 看后面的内容）
-        scrollPosition = Math.min(1, scrollPosition + scrollStep);
-        updateScroll();
+      case 'scrollStop':
+        scrollDirection = 0;
         break;
     }
   }
 
-  // ---------- 遥控器事件（仅上下箭头） ----------
+  // ---------- 遥控器事件（长按连续滚动） ----------
   function setupControlEvents() {
-    const ctrlScrollUp = document.getElementById('ctrlScrollUp');
-    const ctrlScrollDown = document.getElementById('ctrlScrollDown');
+    var up = document.getElementById('ctrlScrollUp');
+    var down = document.getElementById('ctrlScrollDown');
 
-    if (ctrlScrollUp) {
-      ctrlScrollUp.addEventListener('click', () => {
-        sendCommand({ type: 'scrollUp' });
-      });
+    function bindLongPress(btn, dir) {
+      if (!btn) return;
+      var pressing = false;
+      function start(e) { e.preventDefault(); if (!pressing) { pressing = true; sendCommand({ type: 'scrollStart', dir: dir }); } }
+      function stop() { if (pressing) { pressing = false; sendCommand({ type: 'scrollStop' }); } }
+      btn.addEventListener('mousedown', start);
+      btn.addEventListener('touchstart', start, { passive: false });
+      btn.addEventListener('mouseup', stop);
+      btn.addEventListener('mouseleave', stop);
+      btn.addEventListener('touchend', stop);
+      btn.addEventListener('touchcancel', stop);
     }
-    if (ctrlScrollDown) {
-      ctrlScrollDown.addEventListener('click', () => {
-        sendCommand({ type: 'scrollDown' });
-      });
-    }
+
+    bindLongPress(up, 'up');
+    bindLongPress(down, 'down');
   }
 
   // ---------- 提词器事件 ----------
@@ -780,11 +795,11 @@
     // === 步长滑块 ===
     const stepSlider = document.getElementById('stepSlider');
     const stepDisplay = document.getElementById('stepDisplay');
-    stepSlider.value = Math.round(scrollStep * 1000);
-    stepDisplay.textContent = (scrollStep * 100).toFixed(1) + '%';
+    stepSlider.value = Math.round(scrollStep * 10000);
+    stepDisplay.textContent = (scrollStep * 100).toFixed(2) + '%';
     stepSlider.addEventListener('input', () => {
-      scrollStep = parseInt(stepSlider.value) / 1000;
-      stepDisplay.textContent = (scrollStep * 100).toFixed(1) + '%';
+      scrollStep = parseInt(stepSlider.value) / 10000;
+      stepDisplay.textContent = (scrollStep * 100).toFixed(2) + '%';
       saveToStorage();
       sendCommand({ type: 'sync', scriptId: currentScriptId, speed: currentSpeed, playing: isPlaying, position: scrollPosition, step: scrollStep });
     });
