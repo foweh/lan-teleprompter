@@ -278,6 +278,24 @@
     }
 
     .hidden { display: none !important; }
+
+    /* 全屏退出小按钮 */
+    .fs-exit {
+      position: fixed;
+      top: 12px;
+      right: 12px;
+      z-index: 99999;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.1);
+      color: rgba(255,255,255,0.5);
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 13px;
+      cursor: pointer;
+      display: none;
+      transition: background 0.15s;
+    }
+    .fs-exit:hover { background: rgba(255,255,255,0.15); color: #fff; }
   </style>
 </head>
 <body>
@@ -285,6 +303,7 @@
 <!-- ============================================================ -->
 <!-- 提词器模式 (PC) -->
 <!-- ============================================================ -->
+<button class="fs-exit" id="fsExitBtn" onclick="document.exitFullscreen()">✕ 退出全屏</button>
 <div id="displayMode" class="mode-display">
   <div class="scroll-area" id="scrollArea">
     <div id="textDisplay">欢迎使用智能提词器<br>请在下方粘贴或导入文稿</div>
@@ -823,11 +842,14 @@
     });
     document.addEventListener('fullscreenchange', function() {
       var bar = document.getElementById('controlBar');
+      var btn = document.getElementById('fsExitBtn');
       if (document.fullscreenElement) {
         bar.style.display = 'none';
+        btn.style.display = 'block';
         document.body.style.cursor = 'none';
       } else {
         bar.style.display = '';
+        btn.style.display = 'none';
         document.body.style.cursor = '';
       }
     });
