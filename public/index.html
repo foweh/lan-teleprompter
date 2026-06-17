@@ -288,8 +288,8 @@
     <button id="pauseBtn">⏸ 暂停</button>
     <button id="resetBtn">⏹ 重置</button>
     <label>速度
-      <input type="range" id="speedSlider" min="0.5" max="3" step="0.1" value="1.0" />
-      <span class="speed-value" id="speedDisplay">1.0x</span>
+      <input type="range" id="speedSlider" min="1" max="10" step="1" value="3" />
+      <span class="speed-value" id="speedDisplay">3 px</span>
     </label>
     <label>字号
       <input type="range" id="fontSizeSlider" min="20" max="80" step="2" value="48" />
@@ -355,7 +355,7 @@
 
   // ---------- 状态 ----------
   let isPlaying = false;
-  let currentSpeed = 1.0;
+  let currentSpeed = 3; // 自动播放速度（1-10 px/帧）
   let currentFontSize = 48;
   let scrollPosition = 0;
   let scrollStep = 2; // 长按连续滚动每帧移动像素数（1-30 px/帧）
@@ -404,7 +404,7 @@
         const data = JSON.parse(saved);
         scripts = data.scripts || [];
         currentScriptId = data.currentScriptId || null;
-        currentSpeed = data.speed || 1.0;
+        currentSpeed = (data.speed && data.speed >= 1) ? data.speed : 3; // 兼容旧 0.5-3x 格式
         currentFontSize = data.fontSize || 48;
         scrollStep = (data.step && data.step >= 0.5) ? data.step : 2; // 兼容旧百分比格式
       } catch (e) {}
@@ -492,13 +492,13 @@
 
       // 自动播放滚动（百分比级）
       if (isPlaying && maxScroll > 0) {
-        scrollPosition += 0.002 * currentSpeed;
-        if (scrollPosition >= 1) {
-          scrollPosition = 1;
+        t.scrollTop += currentSpeed;
+        if (t.scrollTop >= maxScroll) {
+          t.scrollTop = maxScroll;
           isPlaying = false;
           updatePlayButtons();
         }
-        t.scrollTop = Math.round(scrollPosition * maxScroll);
+        scrollPosition = maxScroll > 0 ? t.scrollTop / maxScroll : 0;
       }
 
       // 只要还有任何一个在滚动，继续循环
@@ -539,8 +539,8 @@
   }
 
   function setSpeed(val) {
-    currentSpeed = Math.min(3, Math.max(0.5, parseFloat(val)));
-    if (speedSlider) { speedSlider.value = currentSpeed; speedDisplay.textContent = currentSpeed.toFixed(1) + 'x'; }
+    currentSpeed = Math.min(10, Math.max(1, parseInt(val) || 3));
+    if (speedSlider) { speedSlider.value = currentSpeed; speedDisplay.textContent = currentSpeed + ' px'; }
     saveToStorage();
     sendCommand({ type: 'speed', value: currentSpeed });
   }
@@ -590,14 +590,13 @@
         transcript += event.results[i][0].transcript;
       }
       if (transcript.trim().length > 0) {
-        let speed = Math.min(3, currentSpeed + 0.1);
-        setSpeed(speed);
+        setSpeed(currentSpeed + 1);
         clearTimeout(pauseTimer);
         if (!isPlaying) { isPlaying = true; updatePlayButtons(); ensureLoopRunning(); sendCommand({ type: 'togglePlay', playing: true }); }
       } else {
         clearTimeout(pauseTimer);
         pauseTimer = setTimeout(() => {
-          setSpeed(0.5);
+          setSpeed(1);
           if (isPlaying) { isPlaying = false; updatePlayButtons(); sendCommand({ type: 'pause' }); }
         }, 1500);
       }
@@ -815,8 +814,8 @@
     document.addEventListener('keydown', (e) => {
       if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
       if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
-      if (e.code === 'ArrowUp') { e.preventDefault(); setSpeed(currentSpeed + 0.1); }
-      if (e.code === 'ArrowDown') { e.preventDefault(); setSpeed(currentSpeed - 0.1); }
+      if (e.code === 'ArrowUp') { e.preventDefault(); setSpeed(currentSpeed + 1); }
+      if (e.code === 'ArrowDown') { e.preventDefault(); setSpeed(currentSpeed - 1); }
     });
     window.addEventListener('resize', () => updateScroll());
   }
