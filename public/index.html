@@ -296,8 +296,8 @@
       <span id="fontSizeDisplay">48</span>
     </label>
     <label>步长
-      <input type="range" id="stepSlider" min="1" max="100" step="1" value="5" style="width:60px" />
-      <span id="stepDisplay">0.05%</span>
+      <input type="range" id="stepSlider" min="1" max="100" step="1" value="2" style="width:60px" />
+      <span id="stepDisplay">0.02%</span>
     </label>
     <button id="floatBtn" class="float-btn">🪟 悬浮</button>
     <button id="voiceBtn">🎙 跟读</button>
@@ -359,7 +359,7 @@
   let currentFontSize = 48;
   let scrollInterval = null;
   let scrollPosition = 0;
-  let scrollStep = 0.0005; // 长按连续滚动每帧步长（滑块 1-100 → /10000）
+  let scrollStep = 0.0002; // 长按连续滚动每帧步长（滑块 1-100 → /10000）
   let scrollDirection = 0;  // -1=上滚, 0=停, 1=下滚（长按连续模式）
   let scrollRAF = null;     // requestAnimationFrame ID
   let isFloating = false;
@@ -409,7 +409,7 @@
         currentScriptId = data.currentScriptId || null;
         currentSpeed = data.speed || 1.0;
         currentFontSize = data.fontSize || 48;
-        scrollStep = data.step || 0.0005;
+        scrollStep = data.step || 0.0002;
       } catch (e) {}
     }
     if (scripts.length === 0) {
