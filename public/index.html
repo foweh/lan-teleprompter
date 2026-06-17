@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>智能提词器</title>
+  <style>
+    /* ===== 全局重置 & 字体 ===== */
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', 'PingFang SC', Roboto, system-ui, sans-serif;
+      background: #0f0f1a;
+      color: #fff;
+      height: 100vh;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    /* ===== 提词器模式（PC 默认） ===== */
+    .mode-display {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      background: #0f0f1a;
+      position: relative;
+    }
+
+    .scroll-area {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      padding: 20px;
+      position: relative;
+    }
+    #textDisplay {
+      font-size: 48px;
+      line-height: 1.6;
+      color: #ffffff;
+      text-align: center;
+      max-width: 900px;
+      width: 100%;
+      max-height: 80vh;
+      overflow-y: auto;
+      word-break: break-word;
+      white-space: pre-wrap;
+      padding: 20px 30px;
+      background: rgba(255,255,255,0.03);
+      border-radius: 16px;
+      backdrop-filter: blur(4px);
+      transition: font-size 0.2s, color 0.2s, background 0.2s;
+      scroll-behavior: smooth;
+    }
+    #textDisplay::-webkit-scrollbar { width: 4px; }
+    #textDisplay::-webkit-scrollbar-thumb {
+      background: rgba(255,255,255,0.2);
+      border-radius: 2px;
+    }
+
+    /* 底部控制栏 */
+    .control-bar {
+      background: rgba(20, 20, 35, 0.85);
+      backdrop-filter: blur(12px);
+      padding: 12px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 10px 16px;
+      border-top: 1px solid rgba(255,255,255,0.06);
+      min-height: 70px;
+      flex-shrink: 0;
+    }
+    .control-bar button {
+      background: rgba(255,255,255,0.08);
+      border: none;
+      color: #fff;
+      padding: 6px 16px;
+      border-radius: 30px;
+      font-size: 14px;
+      cursor: pointer;
+      transition: all 0.2s;
+      min-width: 44px;
+      min-height: 40px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+    .control-bar button:hover { background: rgba(255,255,255,0.18); }
+    .control-bar button:active { transform: scale(0.94); }
+    .control-bar button.active { background: #4f46e5; color: #fff; }
+    .control-bar input[type="range"] {
+      width: 100px;
+      accent-color: #4f46e5;
+      background: transparent;
+      cursor: pointer;
+    }
+    .control-bar label {
+      font-size: 13px;
+      color: #aaa;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .control-bar .speed-value {
+      min-width: 36px;
+      text-align: center;
+      font-weight: 600;
+      color: #fff;
+    }
+    .control-bar select {
+      background: rgba(255,255,255,0.08);
+      border: none;
+      color: #fff;
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .control-bar select option { background: #1a1a2e; }
+    .float-btn { background: #2d2d4a; }
+
+    /* ===== 遥控器模式（手机默认） ===== */
+    .mode-control {
+      display: none;
+      flex-direction: column;
+      height: 100vh;
+      background: #0f0f1a;
+      padding: 16px;
+      gap: 12px;
+    }
+    .mode-control .control-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 10px;
+    }
+    .mode-control .control-grid button {
+      background: rgba(255,255,255,0.07);
+      border: none;
+      color: #fff;
+      padding: 16px 0;
+      border-radius: 16px;
+      font-size: 18px;
+      font-weight: 500;
+      transition: 0.2s;
+    }
+    .mode-control .control-grid button:active {
+      background: rgba(79, 70, 229, 0.5);
+      transform: scale(0.94);
+    }
+    .mode-control .control-grid button.big { grid-column: span 2; }
+    .mode-control .speed-slider {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: rgba(255,255,255,0.04);
+      padding: 10px 16px;
+      border-radius: 40px;
+    }
+    .mode-control .speed-slider input { flex: 1; accent-color: #4f46e5; }
+    .mode-control .speed-slider span {
+      min-width: 44px;
+      text-align: center;
+      font-weight: 600;
+    }
+    .mode-control .file-select {
+      background: rgba(255,255,255,0.04);
+      border-radius: 16px;
+      padding: 8px;
+    }
+    .mode-control .file-select select {
+      width: 100%;
+      background: transparent;
+      border: none;
+      color: #fff;
+      font-size: 16px;
+      padding: 8px;
+      outline: none;
+    }
+    .mode-control .file-select select option { background: #1a1a2e; }
+    .mode-control .status-text { text-align: center; color: #888; font-size: 14px; }
+
+    /* ===== 响应式切换 ===== */
+    @media (max-width: 768px) {
+      .mode-display { display: none !important; }
+      .mode-control { display: flex !important; }
+      .control-bar { display: none !important; }
+    }
+    @media (min-width: 769px) {
+      .mode-display { display: flex !important; }
+      .mode-control { display: none !important; }
+    }
+
+    /* ===== 悬浮窗模式 ===== */
+    .floating {
+      position: fixed !important;
+      top: 20px;
+      left: 20px;
+      width: 400px;
+      height: 300px;
+      border-radius: 20px;
+      background: rgba(15, 15, 26, 0.92);
+      backdrop-filter: blur(20px);
+      box-shadow: 0 20px 60px rgba(0,0,0,0.8);
+      border: 1px solid rgba(255,255,255,0.08);
+      z-index: 9999;
+      resize: both;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .floating .scroll-area { flex: 1; padding: 10px; }
+    .floating #textDisplay {
+      font-size: 24px;
+      max-height: none;
+      background: transparent;
+      padding: 10px;
+    }
+    .floating .control-bar { display: none; }
+    .floating::before {
+      content: '⇱';
+      position: absolute;
+      top: 4px;
+      right: 10px;
+      color: rgba(255,255,255,0.2);
+      font-size: 18px;
+      cursor: move;
+    }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+<!-- ============================================================ -->
+<!-- 提词器模式 (PC) -->
+<!-- ============================================================ -->
+<div id="displayMode" class="mode-display">
+  <div class="scroll-area" id="scrollArea">
+    <div id="textDisplay">欢迎使用智能提词器<br>请在下方粘贴或导入文稿</div>
+  </div>
+
+  <div class="control-bar" id="controlBar">
+    <button id="playBtn" class="active">▶ 播放</button>
+    <button id="pauseBtn">⏸ 暂停</button>
+    <button id="resetBtn">⏹ 重置</button>
+    <label>速度
+      <input type="range" id="speedSlider" min="0.5" max="3" step="0.1" value="1.0" />
+      <span class="speed-value" id="speedDisplay">1.0x</span>
+    </label>
+    <label>字号
+      <input type="range" id="fontSizeSlider" min="20" max="80" step="2" value="48" />
+      <span id="fontSizeDisplay">48</span>
+    </label>
+    <button id="floatBtn" class="float-btn">🪟 悬浮</button>
+    <button id="voiceBtn">🎙 跟读</button>
+    <select id="fileSelect" title="选择文稿"></select>
+    <button id="importBtn">📂 导入TXT</button>
+    <input type="file" id="fileInput" accept=".txt" style="display:none" />
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- 遥控器模式 (手机) -->
+<!-- ============================================================ -->
+<div id="controlMode" class="mode-control">
+  <div class="status-text" id="connStatus">🔄 连接中...</div>
+  <div class="control-grid">
+    <button id="ctrlPlay" class="big">▶ 播放</button>
+    <button id="ctrlPause">⏸</button>
+    <button id="ctrlReset">⏹</button>
+    <button id="ctrlSpeedDown">− 速度</button>
+    <button id="ctrlSpeedUp">+ 速度</button>
+    <button id="ctrlVoice">🎙 跟读</button>
+  </div>
+
+  <div class="speed-slider">
+    <span>🐢</span>
+    <input type="range" id="ctrlSpeedSlider" min="0.5" max="3" step="0.1" value="1.0" />
+    <span id="ctrlSpeedDisplay">1.0x</span>
+  </div>
+
+  <div class="file-select">
+    <select id="ctrlFileSelect"></select>
+  </div>
+
+  <div style="display:flex; gap:8px; margin-top:4px;">
+    <button id="ctrlImportBtn" style="flex:1; background:rgba(255,255,255,0.07); border:none; color:#fff; padding:12px; border-radius:16px;">📂 导入TXT</button>
+    <input type="file" id="ctrlFileInput" accept=".txt" style="display:none" />
+  </div>
+  <div style="display:flex; gap:8px; margin-top:4px;">
+    <button id="ctrlFloatBtn" style="flex:1; background:rgba(255,255,255,0.07); border:none; color:#fff; padding:12px; border-radius:16px;">🪟 悬浮</button>
+    <button id="ctrlFullscreenBtn" style="flex:1; background:rgba(255,255,255,0.07); border:none; color:#fff; padding:12px; border-radius:16px;">⛶ 全屏</button>
+  </div>
+</div>
+
+<script>
+(function() {
+  'use strict';
+
+  // ---------- DOM 引用 ----------
+  const textDisplay = document.getElementById('textDisplay');
+  const playBtn = document.getElementById('playBtn');
+  const pauseBtn = document.getElementById('pauseBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const speedSlider = document.getElementById('speedSlider');
+  const speedDisplay = document.getElementById('speedDisplay');
+  const fontSizeSlider = document.getElementById('fontSizeSlider');
+  const fontSizeDisplay = document.getElementById('fontSizeDisplay');
+  const floatBtn = document.getElementById('floatBtn');
+  const voiceBtn = document.getElementById('voiceBtn');
+  const fileSelect = document.getElementById('fileSelect');
+  const importBtn = document.getElementById('importBtn');
+  const fileInput = document.getElementById('fileInput');
+
+  const ctrlPlay = document.getElementById('ctrlPlay');
+  const ctrlPause = document.getElementById('ctrlPause');
+  const ctrlReset = document.getElementById('ctrlReset');
+  const ctrlSpeedDown = document.getElementById('ctrlSpeedDown');
+  const ctrlSpeedUp = document.getElementById('ctrlSpeedUp');
+  const ctrlVoice = document.getElementById('ctrlVoice');
+  const ctrlSpeedSlider = document.getElementById('ctrlSpeedSlider');
+  const ctrlSpeedDisplay = document.getElementById('ctrlSpeedDisplay');
+  const ctrlFileSelect = document.getElementById('ctrlFileSelect');
+  const ctrlImportBtn = document.getElementById('ctrlImportBtn');
+  const ctrlFileInput = document.getElementById('ctrlFileInput');
+  const ctrlFloatBtn = document.getElementById('ctrlFloatBtn');
+  const ctrlFullscreenBtn = document.getElementById('ctrlFullscreenBtn');
+  const connStatus = document.getElementById('connStatus');
+
+  // ---------- 状态 ----------
+  let isPlaying = false;
+  let currentSpeed = 1.0;
+  let currentFontSize = 48;
+  let scrollInterval = null;
+  let scrollPosition = 0;
+  let isFloating = false;
+  let scripts = [];
+  let currentScriptId = null;
+  let ws = null;
+  let isControlMode = false;
+  let recognition = null;
+
+  // ---------- 初始化 ----------
+  function init() {
+    isControlMode = window.innerWidth <= 768;
+    if (isControlMode) {
+      document.getElementById('displayMode').style.display = 'none';
+      document.getElementById('controlMode').style.display = 'flex';
+    } else {
+      document.getElementById('displayMode').style.display = 'flex';
+      document.getElementById('controlMode').style.display = 'none';
+    }
+
+    loadFromStorage();
+    populateFileSelects();
+    if (!isControlMode) {
+      loadScript(currentScriptId || (scripts.length > 0 ? scripts[0].id : null));
+      startAutoScroll();
+      setupDisplayEvents();
+      setupVoiceRecognition();
+    } else {
+      setupControlEvents();
+    }
+
+    connectWebSocket();
+
+    window.addEventListener('resize', () => {
+      const newControl = window.innerWidth <= 768;
+      if (newControl !== isControlMode) location.reload();
+    });
+  }
+
+  // ---------- 本地存储 ----------
+  function loadFromStorage() {
+    const saved = localStorage.getItem('teleprompter_data');
+    if (saved) {
+      try {
+        const data = JSON.parse(saved);
+        scripts = data.scripts || [];
+        currentScriptId = data.currentScriptId || null;
+        currentSpeed = data.speed || 1.0;
+        currentFontSize = data.fontSize || 48;
+      } catch (e) {}
+    }
+    if (scripts.length === 0) {
+      scripts.push({
+        id: Date.now().toString(36) + '1',
+        title: '示例文稿',
+        content: '欢迎使用局域网智能提词器！\nPC端显示提词内容，手机端可作为遥控器。\n支持语音跟读、速度调节、悬浮窗等。\n祝您使用愉快！'
+      });
+      currentScriptId = scripts[0].id;
+      saveToStorage();
+    }
+  }
+
+  function saveToStorage() {
+    localStorage.setItem('teleprompter_data', JSON.stringify({
+      scripts, currentScriptId, speed: currentSpeed, fontSize: currentFontSize
+    }));
+  }
+
+  function populateFileSelects() {
+    [fileSelect, ctrlFileSelect].forEach(sel => {
+      if (!sel) return;
+      sel.innerHTML = '';
+      scripts.forEach(s => {
+        const opt = document.createElement('option');
+        opt.value = s.id;
+        opt.textContent = s.title;
+        if (s.id === currentScriptId) opt.selected = true;
+        sel.appendChild(opt);
+      });
+    });
+  }
+
+  function loadScript(id) {
+    const script = scripts.find(s => s.id === id);
+    if (!script) {
+      if (scripts.length > 0) { currentScriptId = scripts[0].id; return loadScript(currentScriptId); }
+      textDisplay.textContent = '请导入文稿';
+      return;
+    }
+    currentScriptId = id;
+    textDisplay.textContent = script.content;
+    scrollPosition = 0;
+    updateScroll();
+    saveToStorage();
+    populateFileSelects();
+    sendCommand({ type: 'loadScript', id: currentScriptId });
+  }
+
+  // ---------- 滚动控制 ----------
+  function updateScroll() {
+    const area = document.getElementById('scrollArea');
+    const text = textDisplay;
+    if (!area || !text) return;
+    const areaHeight = area.clientHeight;
+    const textHeight = text.scrollHeight;
+    if (textHeight <= areaHeight) { text.style.transform = 'translateY(0px)'; return; }
+    const maxScroll = textHeight - areaHeight;
+    const offset = scrollPosition * maxScroll;
+    text.style.transform = 'translateY(-' + offset + 'px)';
+  }
+
+  function startAutoScroll() {
+    if (scrollInterval) clearInterval(scrollInterval);
+    if (!isPlaying) return;
+    scrollInterval = setInterval(() => {
+      const step = 0.002 * currentSpeed;
+      scrollPosition = Math.min(1, scrollPosition + step);
+      updateScroll();
+      if (scrollPosition >= 1) {
+        isPlaying = false;
+        clearInterval(scrollInterval);
+        scrollInterval = null;
+        updatePlayButtons();
+      }
+    }, 30);
+  }
+
+  function stopAutoScroll() {
+    if (scrollInterval) { clearInterval(scrollInterval); scrollInterval = null; }
+  }
+
+  function togglePlay() {
+    isPlaying = !isPlaying;
+    if (isPlaying) {
+      if (scrollPosition >= 1) { scrollPosition = 0; updateScroll(); }
+      startAutoScroll();
+    } else { stopAutoScroll(); }
+    updatePlayButtons();
+    sendCommand({ type: 'togglePlay', playing: isPlaying });
+  }
+
+  function pausePlay() {
+    if (isPlaying) { isPlaying = false; stopAutoScroll(); updatePlayButtons(); sendCommand({ type: 'pause' }); }
+  }
+
+  function resetScroll() {
+    isPlaying = false; stopAutoScroll(); scrollPosition = 0; updateScroll(); updatePlayButtons();
+    sendCommand({ type: 'reset' });
+  }
+
+  function updatePlayButtons() {
+    if (playBtn) { playBtn.textContent = isPlaying ? '⏸ 播放中' : '▶ 播放'; playBtn.classList.toggle('active', isPlaying); }
+  }
+
+  function setSpeed(val) {
+    currentSpeed = Math.min(3, Math.max(0.5, parseFloat(val)));
+    if (speedSlider) { speedSlider.value = currentSpeed; speedDisplay.textContent = currentSpeed.toFixed(1) + 'x'; }
+    if (ctrlSpeedSlider) { ctrlSpeedSlider.value = currentSpeed; ctrlSpeedDisplay.textContent = currentSpeed.toFixed(1) + 'x'; }
+    if (isPlaying) { stopAutoScroll(); startAutoScroll(); }
+    saveToStorage();
+    sendCommand({ type: 'speed', value: currentSpeed });
+  }
+
+  function setFontSize(val) {
+    currentFontSize = parseInt(val, 10);
+    if (fontSizeSlider) fontSizeSlider.value = currentFontSize;
+    if (fontSizeDisplay) fontSizeDisplay.textContent = currentFontSize;
+    textDisplay.style.fontSize = currentFontSize + 'px';
+    saveToStorage();
+  }
+
+  // ---------- 语音跟读 ----------
+  function setupVoiceRecognition() {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) { if (voiceBtn) { voiceBtn.textContent = '🎙 不支持'; voiceBtn.disabled = true; } return; }
+    recognition = new SpeechRecognition();
+    recognition.lang = 'zh-CN';
+    recognition.interimResults = true;
+    recognition.continuous = true;
+
+    let lastSpeed = currentSpeed;
+    let pauseTimer = null;
+    let isListening = false;
+
+    voiceBtn.addEventListener('click', () => {
+      if (!recognition) return;
+      if (isListening) {
+        recognition.stop();
+        isListening = false;
+        voiceBtn.textContent = '🎙 跟读';
+        voiceBtn.classList.remove('active');
+        clearTimeout(pauseTimer);
+        setSpeed(lastSpeed);
+        return;
+      }
+      isListening = true;
+      voiceBtn.textContent = '🎙 聆听中...';
+      voiceBtn.classList.add('active');
+      lastSpeed = currentSpeed;
+      try { recognition.start(); } catch (e) {}
+    });
+
+    recognition.onresult = (event) => {
+      let transcript = '';
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        transcript += event.results[i][0].transcript;
+      }
+      if (transcript.trim().length > 0) {
+        let speed = Math.min(3, currentSpeed + 0.1);
+        setSpeed(speed);
+        clearTimeout(pauseTimer);
+        if (!isPlaying) { isPlaying = true; startAutoScroll(); updatePlayButtons(); sendCommand({ type: 'togglePlay', playing: true }); }
+      } else {
+        clearTimeout(pauseTimer);
+        pauseTimer = setTimeout(() => {
+          setSpeed(0.5);
+          if (isPlaying) { isPlaying = false; stopAutoScroll(); updatePlayButtons(); sendCommand({ type: 'pause' }); }
+        }, 1500);
+      }
+    };
+
+    recognition.onerror = (e) => { console.warn('语音识别错误', e); if (isListening) { try { recognition.start(); } catch (ex) {} } };
+    recognition.onend = () => { if (isListening) { try { recognition.start(); } catch (e) {} } };
+  }
+
+  // ---------- 悬浮模式 ----------
+  function toggleFloat() {
+    const display = document.getElementById('displayMode');
+    if (isFloating) {
+      display.classList.remove('floating');
+      display.style.position = ''; display.style.width = ''; display.style.height = '';
+      display.style.top = ''; display.style.left = ''; display.style.zIndex = '';
+      isFloating = false;
+      floatBtn.textContent = '🪟 悬浮';
+    } else {
+      display.classList.add('floating');
+      display.style.position = 'fixed'; display.style.width = '400px'; display.style.height = '300px';
+      display.style.top = '20px'; display.style.left = '20px'; display.style.zIndex = '9999';
+      makeDraggable(display);
+      isFloating = true;
+      floatBtn.textContent = '🪟 退出悬浮';
+    }
+  }
+
+  function makeDraggable(el) {
+    let isDragging = false, startX, startY, origX, origY;
+    el.addEventListener('mousedown', (e) => {
+      if (e.target.tagName === 'BUTTON' || e.target.closest('.control-bar')) return;
+      isDragging = true; startX = e.clientX; startY = e.clientY;
+      const rect = el.getBoundingClientRect(); origX = rect.left; origY = rect.top;
+      document.addEventListener('mousemove', onMove); document.addEventListener('mouseup', onUp);
+      e.preventDefault();
+    });
+    function onMove(e) {
+      if (!isDragging) return;
+      el.style.left = (origX + e.clientX - startX) + 'px';
+      el.style.top = (origY + e.clientY - startY) + 'px';
+    }
+    function onUp() { isDragging = false; document.removeEventListener('mousemove', onMove); document.removeEventListener('mouseup', onUp); }
+  }
+
+  // ---------- 导入 TXT ----------
+  function importTxt(triggerInput) {
+    const input = triggerInput === 'pc' ? fileInput : ctrlFileInput;
+    if (!input) return;
+    input.click();
+    input.onchange = (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const content = ev.target.result;
+        const title = file.name.replace('.txt', '') || '未命名文稿';
+        const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+        scripts.push({ id, title, content });
+        if (!currentScriptId) currentScriptId = id;
+        saveToStorage();
+        populateFileSelects();
+        loadScript(id);
+        sendCommand({ type: 'importScript', id, title, content });
+      };
+      reader.readAsText(file);
+      input.value = '';
+    };
+  }
+
+  // ---------- WebSocket ----------
+  function connectWebSocket() {
+    const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    ws = new WebSocket(protocol + '//' + location.host);
+    ws.onopen = () => {
+      console.log('WebSocket 连接成功');
+      if (isControlMode) { connStatus.textContent = '✅ 已连接 (遥控模式)'; connStatus.style.color = '#4ade80'; }
+      sendCommand({ type: 'sync', scriptId: currentScriptId, speed: currentSpeed, playing: isPlaying, position: scrollPosition });
+    };
+    ws.onmessage = (event) => {
+      try { handleRemoteCommand(JSON.parse(event.data)); } catch (e) {}
+    };
+    ws.onclose = () => {
+      console.warn('WebSocket 断开，重连中...');
+      if (isControlMode) { connStatus.textContent = '❌ 连接断开，重连中...'; connStatus.style.color = '#f87171'; }
+      setTimeout(connectWebSocket, 2000);
+    };
+    ws.onerror = (err) => console.error('WebSocket 错误', err);
+  }
+
+  function sendCommand(data) {
+    if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(data));
+  }
+
+  function handleRemoteCommand(data) {
+    if (isControlMode) {
+      if (data.type === 'speed') { if (ctrlSpeedSlider) ctrlSpeedSlider.value = data.value; if (ctrlSpeedDisplay) ctrlSpeedDisplay.textContent = data.value.toFixed(1) + 'x'; }
+      return;
+    }
+    switch (data.type) {
+      case 'togglePlay':
+        if (data.playing !== undefined && data.playing !== isPlaying) {
+          isPlaying = data.playing;
+          if (isPlaying) { if (scrollPosition >= 1) scrollPosition = 0; startAutoScroll(); }
+          else stopAutoScroll();
+          updatePlayButtons();
+        }
+        break;
+      case 'pause': pausePlay(); break;
+      case 'reset': resetScroll(); break;
+      case 'speed': setSpeed(data.value); break;
+      case 'loadScript': loadScript(data.id); break;
+      case 'importScript':
+        if (!scripts.find(s => s.id === data.id)) {
+          scripts.push({ id: data.id, title: data.title, content: data.content });
+          saveToStorage(); populateFileSelects();
+          if (data.id === currentScriptId) loadScript(data.id);
+        }
+        break;
+      case 'float': toggleFloat(); break;
+      case 'voiceToggle':
+        if (voiceBtn) voiceBtn.click();
+        break;
+    }
+  }
+
+  // ---------- 遥控器事件 ----------
+  function setupControlEvents() {
+    ctrlPlay.addEventListener('click', () => sendCommand({ type: 'togglePlay', playing: true }));
+    ctrlPause.addEventListener('click', () => sendCommand({ type: 'pause' }));
+    ctrlReset.addEventListener('click', () => sendCommand({ type: 'reset' }));
+    ctrlSpeedDown.addEventListener('click', () => {
+      let v = Math.max(0.5, parseFloat(ctrlSpeedSlider.value) - 0.1);
+      ctrlSpeedSlider.value = v; ctrlSpeedDisplay.textContent = v.toFixed(1) + 'x';
+      sendCommand({ type: 'speed', value: v });
+    });
+    ctrlSpeedUp.addEventListener('click', () => {
+      let v = Math.min(3, parseFloat(ctrlSpeedSlider.value) + 0.1);
+      ctrlSpeedSlider.value = v; ctrlSpeedDisplay.textContent = v.toFixed(1) + 'x';
+      sendCommand({ type: 'speed', value: v });
+    });
+    ctrlSpeedSlider.addEventListener('input', () => {
+      const v = parseFloat(ctrlSpeedSlider.value);
+      ctrlSpeedDisplay.textContent = v.toFixed(1) + 'x';
+      sendCommand({ type: 'speed', value: v });
+    });
+    ctrlFileSelect.addEventListener('change', () => {
+      if (ctrlFileSelect.value) sendCommand({ type: 'loadScript', id: ctrlFileSelect.value });
+    });
+    ctrlImportBtn.addEventListener('click', () => importTxt('ctrl'));
+    ctrlFloatBtn.addEventListener('click', () => sendCommand({ type: 'float' }));
+    ctrlFullscreenBtn.addEventListener('click', () => {
+      if (document.fullscreenElement) document.exitFullscreen();
+      else document.body.requestFullscreen?.();
+    });
+    ctrlVoice.addEventListener('click', () => sendCommand({ type: 'voiceToggle' }));
+  }
+
+  // ---------- 提词器事件 ----------
+  function setupDisplayEvents() {
+    playBtn.addEventListener('click', togglePlay);
+    pauseBtn.addEventListener('click', pausePlay);
+    resetBtn.addEventListener('click', resetScroll);
+    speedSlider.addEventListener('input', () => setSpeed(speedSlider.value));
+    fontSizeSlider.addEventListener('input', () => setFontSize(fontSizeSlider.value));
+    floatBtn.addEventListener('click', toggleFloat);
+    importBtn.addEventListener('click', () => importTxt('pc'));
+    fileSelect.addEventListener('change', () => loadScript(fileSelect.value));
+
+    document.addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
+      if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
+      if (e.code === 'ArrowUp') { e.preventDefault(); setSpeed(currentSpeed + 0.1); }
+      if (e.code === 'ArrowDown') { e.preventDefault(); setSpeed(currentSpeed - 0.1); }
+    });
+    window.addEventListener('resize', () => updateScroll());
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
