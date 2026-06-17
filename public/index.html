@@ -289,10 +289,6 @@
     <button id="playBtn" class="active">▶ 播放</button>
     <button id="pauseBtn">⏸ 暂停</button>
     <button id="resetBtn">⏹ 重置</button>
-    <label>速度
-      <input type="range" id="speedSlider" min="0.5" max="3" step="0.1" value="1.0" />
-      <span class="speed-value" id="speedDisplay">1.0x</span>
-    </label>
     <label>字号
       <input type="range" id="fontSizeSlider" min="20" max="80" step="2" value="48" />
       <span id="fontSizeDisplay">48</span>
@@ -330,8 +326,6 @@
   const playBtn = document.getElementById('playBtn');
   const pauseBtn = document.getElementById('pauseBtn');
   const resetBtn = document.getElementById('resetBtn');
-  const speedSlider = document.getElementById('speedSlider');
-  const speedDisplay = document.getElementById('speedDisplay');
   const fontSizeSlider = document.getElementById('fontSizeSlider');
   const fontSizeDisplay = document.getElementById('fontSizeDisplay');
   const floatBtn = document.getElementById('floatBtn');
@@ -343,21 +337,10 @@
   const ctrlPlay = document.getElementById('ctrlPlay');
   const ctrlPause = document.getElementById('ctrlPause');
   const ctrlReset = document.getElementById('ctrlReset');
-  const ctrlSpeedDown = document.getElementById('ctrlSpeedDown');
-  const ctrlSpeedUp = document.getElementById('ctrlSpeedUp');
-  const ctrlVoice = document.getElementById('ctrlVoice');
-  const ctrlSpeedSlider = document.getElementById('ctrlSpeedSlider');
-  const ctrlSpeedDisplay = document.getElementById('ctrlSpeedDisplay');
-  const ctrlFileSelect = document.getElementById('ctrlFileSelect');
-  const ctrlImportBtn = document.getElementById('ctrlImportBtn');
-  const ctrlFileInput = document.getElementById('ctrlFileInput');
-  const ctrlFloatBtn = document.getElementById('ctrlFloatBtn');
-  const ctrlFullscreenBtn = document.getElementById('ctrlFullscreenBtn');
   const connStatus = document.getElementById('connStatus');
 
   // ---------- 状态 ----------
   let isPlaying = false;
-  let currentSpeed = 1.0;
   let currentFontSize = 48;
   let scrollPosition = 0;
   let scrollStep = 2; // 长按连续滚动每帧移动像素数（1-30 px/帧）
@@ -406,7 +389,6 @@
         const data = JSON.parse(saved);
         scripts = data.scripts || [];
         currentScriptId = data.currentScriptId || null;
-        currentSpeed = data.speed || 1.0;
         currentFontSize = data.fontSize || 48;
         scrollStep = (data.step && data.step >= 0.5) ? data.step : 2; // 兼容旧百分比格式
       } catch (e) {}
@@ -424,7 +406,7 @@
 
   function saveToStorage() {
     localStorage.setItem('teleprompter_data', JSON.stringify({
-      scripts, currentScriptId, speed: currentSpeed, fontSize: currentFontSize, step: scrollStep
+      scripts, currentScriptId, fontSize: currentFontSize, step: scrollStep
     }));
   }
 
@@ -494,7 +476,7 @@
 
       // 自动播放滚动（百分比级）
       if (isPlaying && maxScroll > 0) {
-        scrollPosition += 0.002 * currentSpeed;
+        scrollPosition += 0.002;
         if (scrollPosition >= 1) {
           scrollPosition = 1;
           isPlaying = false;
@@ -540,13 +522,6 @@
     if (playBtn) { playBtn.textContent = isPlaying ? '⏸ 播放中' : '▶ 播放'; playBtn.classList.toggle('active', isPlaying); }
   }
 
-  function setSpeed(val) {
-    currentSpeed = Math.min(3, Math.max(0.5, parseFloat(val)));
-    if (speedSlider) { speedSlider.value = currentSpeed; speedDisplay.textContent = currentSpeed.toFixed(1) + 'x'; }
-    saveToStorage();
-    sendCommand({ type: 'speed', value: currentSpeed });
-  }
-
   function setFontSize(val) {
     currentFontSize = parseInt(val, 10);
     if (fontSizeSlider) fontSizeSlider.value = currentFontSize;
@@ -564,7 +539,6 @@
     recognition.interimResults = true;
     recognition.continuous = true;
 
-    let lastSpeed = currentSpeed;
     let pauseTimer = null;
     let isListening = false;
 
@@ -576,13 +550,11 @@
         voiceBtn.textContent = '🎙 跟读';
         voiceBtn.classList.remove('active');
         clearTimeout(pauseTimer);
-        setSpeed(lastSpeed);
         return;
       }
       isListening = true;
       voiceBtn.textContent = '🎙 聆听中...';
       voiceBtn.classList.add('active');
-      lastSpeed = currentSpeed;
       try { recognition.start(); } catch (e) {}
     });
 
@@ -592,13 +564,11 @@
         transcript += event.results[i][0].transcript;
       }
       if (transcript.trim().length > 0) {
-        setSpeed(Math.min(3, currentSpeed + 0.1));
         clearTimeout(pauseTimer);
         if (!isPlaying) { isPlaying = true; updatePlayButtons(); ensureLoopRunning(); sendCommand({ type: 'togglePlay', playing: true }); }
       } else {
         clearTimeout(pauseTimer);
         pauseTimer = setTimeout(() => {
-          setSpeed(0.5);
           if (isPlaying) { isPlaying = false; updatePlayButtons(); sendCommand({ type: 'pause' }); }
         }, 1500);
       }
@@ -705,7 +675,7 @@
     ws.onopen = () => {
       console.log('WebSocket 连接成功');
       if (isControlMode) { connStatus.textContent = '✅ 已连接 (遥控模式)'; connStatus.style.color = '#4ade80'; }
-      sendCommand({ type: 'sync', scriptId: currentScriptId, speed: currentSpeed, playing: isPlaying, position: scrollPosition });
+      sendCommand({ type: 'sync', scriptId: currentScriptId, playing: isPlaying, position: scrollPosition });
     };
     ws.onmessage = (event) => {
       try { handleRemoteCommand(JSON.parse(event.data)); } catch (e) {}
@@ -744,7 +714,7 @@
         break;
       case 'pause': pausePlay(); break;
       case 'reset': resetScroll(); break;
-      case 'speed': setSpeed(data.value); break;
+
       case 'loadScript': loadScript(data.id); break;
       case 'importScript':
         if (!scripts.find(s => s.id === data.id)) {
@@ -795,7 +765,6 @@
     playBtn.addEventListener('click', togglePlay);
     pauseBtn.addEventListener('click', pausePlay);
     resetBtn.addEventListener('click', resetScroll);
-    speedSlider.addEventListener('input', () => setSpeed(speedSlider.value));
     fontSizeSlider.addEventListener('input', () => setFontSize(fontSizeSlider.value));
     floatBtn.addEventListener('click', toggleFloat);
 
@@ -816,8 +785,7 @@
     document.addEventListener('keydown', (e) => {
       if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
       if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
-      if (e.code === 'ArrowUp') { e.preventDefault(); setSpeed(currentSpeed + 0.1); }
-      if (e.code === 'ArrowDown') { e.preventDefault(); setSpeed(currentSpeed - 0.1); }
+
     });
     window.addEventListener('resize', () => updateScroll());
   }
