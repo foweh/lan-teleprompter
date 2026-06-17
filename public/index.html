@@ -308,6 +308,7 @@
       <span id="stepDisplay">2 px</span>
     </label>
     <button id="floatBtn" class="float-btn">🪟 悬浮</button>
+    <button id="fullscreenBtn">⛶ 全屏</button>
     <button id="voiceBtn">🎙 跟读</button>
     <select id="fileSelect" title="选择文稿"></select>
     <button id="importBtn">📂 导入TXT</button>
@@ -321,6 +322,11 @@
 <div id="controlMode" class="mode-control">
   <div class="status-text" id="connStatus">🔄 连接中...</div>
   <div class="status-text" id="ctrlScriptName" style="font-size:18px; font-weight:600; color:#ccc; margin-top:8px;"></div>
+  <div class="ctrl-actions" style="display:flex;gap:8px;padding:0 4px;">
+    <button id="ctrlPause" style="flex:1;background:rgba(255,255,255,0.07);border:none;color:#fff;padding:14px 0;border-radius:14px;font-size:16px;">⏯ 暂停</button>
+    <button id="ctrlTakeOver" style="flex:1;background:rgba(79,70,229,0.18);border:none;color:#818cf8;padding:14px 0;border-radius:14px;font-size:16px;">🎮 接管</button>
+    <button id="ctrlRelease" style="flex:1;background:rgba(34,197,94,0.15);border:none;color:#4ade80;padding:14px 0;border-radius:14px;font-size:16px;">🔄 恢复</button>
+  </div>
   <div class="arrow-buttons">
     <button id="ctrlScrollUp" class="arrow-btn up">▲</button>
     <button id="ctrlScrollDown" class="arrow-btn down">▼</button>
@@ -488,7 +494,7 @@
 
       // 自动播放滚动（百分比级）
       if (isPlaying && maxScroll > 0) {
-        t.scrollTop += currentSpeed;
+        t.scrollTop += currentSpeed / 2;
         if (t.scrollTop >= maxScroll) {
           t.scrollTop = maxScroll;
           isPlaying = false;
@@ -725,12 +731,12 @@
     // PC 端处理远程指令
     switch (data.type) {
       case 'togglePlay':
-        if (data.playing !== undefined && data.playing !== isPlaying) {
-          isPlaying = data.playing;
-          if (isPlaying && scrollPosition >= 1) scrollPosition = 0;
-          updatePlayButtons();
-          ensureLoopRunning();
-        }
+        if (data.playing === null) { isPlaying = !isPlaying; }
+        else if (data.playing !== isPlaying) { isPlaying = data.playing; }
+        else break;
+        if (isPlaying && scrollPosition >= 1) scrollPosition = 0;
+        updatePlayButtons();
+        ensureLoopRunning();
         break;
       case 'pause': pausePlay(); break;
       case 'reset': resetScroll(); break;
@@ -756,6 +762,15 @@
       case 'scrollStop':
         scrollDirection = 0;
         break;
+      case 'takeOver':
+        isPlaying = false;
+        updatePlayButtons();
+        break;
+      case 'releaseControl':
+        isPlaying = true;
+        updatePlayButtons();
+        ensureLoopRunning();
+        break;
     }
   }
 
@@ -779,6 +794,13 @@
 
     bindLongPress(up, 'up');
     bindLongPress(down, 'down');
+
+    var ctrlPause = document.getElementById('ctrlPause');
+    var ctrlTakeOver = document.getElementById('ctrlTakeOver');
+    var ctrlRelease = document.getElementById('ctrlRelease');
+    if (ctrlPause) ctrlPause.addEventListener('click', function() { sendCommand({ type: 'togglePlay', playing: null }); });
+    if (ctrlTakeOver) ctrlTakeOver.addEventListener('click', function() { sendCommand({ type: 'takeOver' }); });
+    if (ctrlRelease) ctrlRelease.addEventListener('click', function() { sendCommand({ type: 'releaseControl' }); });
   }
 
   // ---------- 提词器事件 ----------
@@ -790,6 +812,25 @@
     document.getElementById('speedUp').addEventListener('click', function() { setSpeed(currentSpeed + 1); });
     fontSizeSlider.addEventListener('input', () => setFontSize(fontSizeSlider.value));
     floatBtn.addEventListener('click', toggleFloat);
+
+    // === 全屏按钮 ===
+    document.getElementById('fullscreenBtn').addEventListener('click', function() {
+      if (document.fullscreenElement) {
+        document.exitFullscreen();
+      } else {
+        document.documentElement.requestFullscreen();
+      }
+    });
+    document.addEventListener('fullscreenchange', function() {
+      var bar = document.getElementById('controlBar');
+      if (document.fullscreenElement) {
+        bar.style.display = 'none';
+        document.body.style.cursor = 'none';
+      } else {
+        bar.style.display = '';
+        document.body.style.cursor = '';
+      }
+    });
 
     // === 步长滑块（像素/帧） ===
     var stepSlider = document.getElementById('stepSlider');
@@ -810,6 +851,7 @@
       if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
       if (e.code === 'ArrowUp') { e.preventDefault(); setSpeed(currentSpeed + 1); }
       if (e.code === 'ArrowDown') { e.preventDefault(); setSpeed(currentSpeed - 1); }
+      if (e.code === 'KeyF' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); document.documentElement.requestFullscreen(); }
 
     });
     window.addEventListener('resize', () => updateScroll());
