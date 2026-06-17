@@ -182,6 +182,47 @@
     .mode-control .file-select select option { background: #1a1a2e; }
     .mode-control .status-text { text-align: center; color: #888; font-size: 14px; }
 
+    /* 手机端上下箭头 — 大面积触控区域 */
+    .arrow-buttons {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 10px 0;
+    }
+    .arrow-btn {
+      flex: 1;
+      min-height: 120px;
+      border: none;
+      border-radius: 24px;
+      font-size: 52px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+      user-select: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .arrow-btn.up {
+      background: rgba(79, 70, 229, 0.18);
+      color: #818cf8;
+    }
+    .arrow-btn.up:active {
+      background: rgba(79, 70, 229, 0.45);
+      transform: scale(0.96);
+    }
+    .arrow-btn.down {
+      background: rgba(239, 68, 68, 0.15);
+      color: #f87171;
+    }
+    .arrow-btn.down:active {
+      background: rgba(239, 68, 68, 0.4);
+      transform: scale(0.96);
+    }
+
     /* ===== 响应式切换 ===== */
     @media (max-width: 768px) {
       .mode-display { display: none !important; }
@@ -263,36 +304,14 @@
 </div>
 
 <!-- ============================================================ -->
-<!-- 遥控器模式 (手机) -->
+<!-- 遥控器模式 (手机) — 仅上下箭头手动控制提词板滚动 -->
 <!-- ============================================================ -->
 <div id="controlMode" class="mode-control">
   <div class="status-text" id="connStatus">🔄 连接中...</div>
-  <div class="control-grid">
-    <button id="ctrlPlay" class="big">▶ 播放</button>
-    <button id="ctrlPause">⏸</button>
-    <button id="ctrlReset">⏹</button>
-    <button id="ctrlSpeedDown">− 速度</button>
-    <button id="ctrlSpeedUp">+ 速度</button>
-    <button id="ctrlVoice">🎙 跟读</button>
-  </div>
-
-  <div class="speed-slider">
-    <span>🐢</span>
-    <input type="range" id="ctrlSpeedSlider" min="0.5" max="3" step="0.1" value="1.0" />
-    <span id="ctrlSpeedDisplay">1.0x</span>
-  </div>
-
-  <div class="file-select">
-    <select id="ctrlFileSelect"></select>
-  </div>
-
-  <div style="display:flex; gap:8px; margin-top:4px;">
-    <button id="ctrlImportBtn" style="flex:1; background:rgba(255,255,255,0.07); border:none; color:#fff; padding:12px; border-radius:16px;">📂 导入TXT</button>
-    <input type="file" id="ctrlFileInput" accept=".txt" style="display:none" />
-  </div>
-  <div style="display:flex; gap:8px; margin-top:4px;">
-    <button id="ctrlFloatBtn" style="flex:1; background:rgba(255,255,255,0.07); border:none; color:#fff; padding:12px; border-radius:16px;">🪟 悬浮</button>
-    <button id="ctrlFullscreenBtn" style="flex:1; background:rgba(255,255,255,0.07); border:none; color:#fff; padding:12px; border-radius:16px;">⛶ 全屏</button>
+  <div class="status-text" id="ctrlScriptName" style="font-size:18px; font-weight:600; color:#ccc; margin-top:8px;"></div>
+  <div class="arrow-buttons">
+    <button id="ctrlScrollUp" class="arrow-btn up">▲</button>
+    <button id="ctrlScrollDown" class="arrow-btn down">▼</button>
   </div>
 </div>
 
@@ -403,17 +422,23 @@
   }
 
   function populateFileSelects() {
-    [fileSelect, ctrlFileSelect].forEach(sel => {
-      if (!sel) return;
-      sel.innerHTML = '';
+    // PC 端文稿下拉
+    if (fileSelect) {
+      fileSelect.innerHTML = '';
       scripts.forEach(s => {
         const opt = document.createElement('option');
         opt.value = s.id;
         opt.textContent = s.title;
         if (s.id === currentScriptId) opt.selected = true;
-        sel.appendChild(opt);
+        fileSelect.appendChild(opt);
       });
-    });
+    }
+    // 手机端显示当前文稿名
+    const el = document.getElementById('ctrlScriptName');
+    if (el) {
+      const s = scripts.find(s => s.id === currentScriptId);
+      el.textContent = s ? '📄 ' + s.title : '未选择文稿';
+    }
   }
 
   function loadScript(id) {
@@ -430,6 +455,9 @@
     saveToStorage();
     populateFileSelects();
     sendCommand({ type: 'loadScript', id: currentScriptId });
+    // 更新手机端文稿名
+    const el = document.getElementById('ctrlScriptName');
+    if (el) { el.textContent = script.title ? '📄 ' + script.title : ''; }
   }
 
   // ---------- 滚动控制 ----------
@@ -595,27 +623,56 @@
     function onUp() { isDragging = false; document.removeEventListener('mousemove', onMove); document.removeEventListener('mouseup', onUp); }
   }
 
-  // ---------- 导入 TXT ----------
-  function importTxt(triggerInput) {
-    const input = triggerInput === 'pc' ? fileInput : ctrlFileInput;
+  // ---------- 导入文稿（TXT + DOCX） ----------
+  function importFile() {
+    const input = fileInput;
     if (!input) return;
     input.click();
-    input.onchange = (e) => {
+    input.onchange = async (e) => {
       const file = e.target.files[0];
       if (!file) return;
-      const reader = new FileReader();
-      reader.onload = (ev) => {
-        const content = ev.target.result;
-        const title = file.name.replace('.txt', '') || '未命名文稿';
-        const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-        scripts.push({ id, title, content });
-        if (!currentScriptId) currentScriptId = id;
-        saveToStorage();
-        populateFileSelects();
-        loadScript(id);
-        sendCommand({ type: 'importScript', id, title, content });
-      };
-      reader.readAsText(file);
+      const ext = file.name.split('.').pop().toLowerCase();
+      let content = '';
+      const title = file.name.replace(/\.(txt|docx?)$/i, '') || '未命名文稿';
+
+      try {
+        if (ext === 'docx' || ext === 'doc') {
+          // 使用 mammoth.js 解析 DOCX/DOC
+          if (typeof mammoth === 'undefined') {
+            alert('DOCX 解析库加载失败，请刷新后重试');
+            input.value = '';
+            return;
+          }
+          const arrayBuffer = await file.arrayBuffer();
+          const result = await mammoth.extractRawText({ arrayBuffer });
+          content = result.value || '';
+          if (result.messages.length > 0) {
+            console.warn('DOCX 解析警告:', result.messages);
+          }
+        } else {
+          // TXT 纯文本
+          content = await file.text();
+        }
+      } catch (err) {
+        console.error('文件解析失败:', err);
+        alert('文件解析失败: ' + (err.message || '未知错误'));
+        input.value = '';
+        return;
+      }
+
+      if (!content.trim()) {
+        alert('文件内容为空');
+        input.value = '';
+        return;
+      }
+
+      const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      scripts.push({ id, title, content });
+      if (!currentScriptId) currentScriptId = id;
+      saveToStorage();
+      populateFileSelects();
+      loadScript(id);
+      sendCommand({ type: 'importScript', id, title, content });
       input.value = '';
     };
   }
@@ -646,9 +703,15 @@
 
   function handleRemoteCommand(data) {
     if (isControlMode) {
-      if (data.type === 'speed') { if (ctrlSpeedSlider) ctrlSpeedSlider.value = data.value; if (ctrlSpeedDisplay) ctrlSpeedDisplay.textContent = data.value.toFixed(1) + 'x'; }
+      // 手机端：更新当前文稿名显示
+      if (data.type === 'sync' || data.type === 'loadScript') {
+        const s = scripts.find(s => s.id === data.scriptId || s.id === data.id);
+        const el = document.getElementById('ctrlScriptName');
+        if (el) el.textContent = s ? '📄 ' + s.title : '';
+      }
       return;
     }
+    // PC 端处理远程指令
     switch (data.type) {
       case 'togglePlay':
         if (data.playing !== undefined && data.playing !== isPlaying) {
@@ -673,39 +736,34 @@
       case 'voiceToggle':
         if (voiceBtn) voiceBtn.click();
         break;
+      case 'scrollUp':
+        // 手机遥控：向上滚动（文字向下移动 → 回到前面的内容）
+        scrollPosition = Math.max(0, scrollPosition - 0.05);
+        updateScroll();
+        break;
+      case 'scrollDown':
+        // 手机遥控：向下滚动（文字向上移动 → 看后面的内容）
+        scrollPosition = Math.min(1, scrollPosition + 0.05);
+        updateScroll();
+        break;
     }
   }
 
-  // ---------- 遥控器事件 ----------
+  // ---------- 遥控器事件（仅上下箭头） ----------
   function setupControlEvents() {
-    ctrlPlay.addEventListener('click', () => sendCommand({ type: 'togglePlay', playing: true }));
-    ctrlPause.addEventListener('click', () => sendCommand({ type: 'pause' }));
-    ctrlReset.addEventListener('click', () => sendCommand({ type: 'reset' }));
-    ctrlSpeedDown.addEventListener('click', () => {
-      let v = Math.max(0.5, parseFloat(ctrlSpeedSlider.value) - 0.1);
-      ctrlSpeedSlider.value = v; ctrlSpeedDisplay.textContent = v.toFixed(1) + 'x';
-      sendCommand({ type: 'speed', value: v });
-    });
-    ctrlSpeedUp.addEventListener('click', () => {
-      let v = Math.min(3, parseFloat(ctrlSpeedSlider.value) + 0.1);
-      ctrlSpeedSlider.value = v; ctrlSpeedDisplay.textContent = v.toFixed(1) + 'x';
-      sendCommand({ type: 'speed', value: v });
-    });
-    ctrlSpeedSlider.addEventListener('input', () => {
-      const v = parseFloat(ctrlSpeedSlider.value);
-      ctrlSpeedDisplay.textContent = v.toFixed(1) + 'x';
-      sendCommand({ type: 'speed', value: v });
-    });
-    ctrlFileSelect.addEventListener('change', () => {
-      if (ctrlFileSelect.value) sendCommand({ type: 'loadScript', id: ctrlFileSelect.value });
-    });
-    ctrlImportBtn.addEventListener('click', () => importTxt('ctrl'));
-    ctrlFloatBtn.addEventListener('click', () => sendCommand({ type: 'float' }));
-    ctrlFullscreenBtn.addEventListener('click', () => {
-      if (document.fullscreenElement) document.exitFullscreen();
-      else document.body.requestFullscreen?.();
-    });
-    ctrlVoice.addEventListener('click', () => sendCommand({ type: 'voiceToggle' }));
+    const ctrlScrollUp = document.getElementById('ctrlScrollUp');
+    const ctrlScrollDown = document.getElementById('ctrlScrollDown');
+
+    if (ctrlScrollUp) {
+      ctrlScrollUp.addEventListener('click', () => {
+        sendCommand({ type: 'scrollUp' });
+      });
+    }
+    if (ctrlScrollDown) {
+      ctrlScrollDown.addEventListener('click', () => {
+        sendCommand({ type: 'scrollDown' });
+      });
+    }
   }
 
   // ---------- 提词器事件 ----------
@@ -716,7 +774,7 @@
     speedSlider.addEventListener('input', () => setSpeed(speedSlider.value));
     fontSizeSlider.addEventListener('input', () => setFontSize(fontSizeSlider.value));
     floatBtn.addEventListener('click', toggleFloat);
-    importBtn.addEventListener('click', () => importTxt('pc'));
+    importBtn.addEventListener('click', () => importFile());
     fileSelect.addEventListener('change', () => loadScript(fileSelect.value));
 
     document.addEventListener('keydown', (e) => {
