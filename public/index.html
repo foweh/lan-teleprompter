@@ -293,10 +293,11 @@
       <input type="range" id="fontSizeSlider" min="20" max="80" step="2" value="48" />
       <span id="fontSizeDisplay">48</span>
     </label>
-    <label>速度
-      <input type="range" id="speedSlider" min="1" max="10" step="1" value="3" style="width:60px" />
-      <span class="speed-value" id="speedDisplay">3 px</span>
-    </label>
+    <span style="display:flex;align-items:center;gap:2px;">
+      <button id="speedDown" style="min-width:28px;padding:4px 6px;font-size:14px;">−</button>
+      <span class="speed-value" id="speedDisplay" style="min-width:44px;">3 px</span>
+      <button id="speedUp" style="min-width:28px;padding:4px 6px;font-size:14px;">+</button>
+    </span>
     <label>步长
       <input type="range" id="stepSlider" min="1" max="30" step="1" value="2" style="width:60px" />
       <span id="stepDisplay">2 px</span>
@@ -530,9 +531,7 @@
 
   function setSpeed(val) {
     currentSpeed = Math.min(10, Math.max(1, parseInt(val) || 3));
-    var ss = document.getElementById('speedSlider');
     var sd = document.getElementById('speedDisplay');
-    if (ss) ss.value = currentSpeed;
     if (sd) sd.textContent = currentSpeed + ' px';
     saveToStorage();
     sendCommand({ type: 'speed', value: currentSpeed });
@@ -782,8 +781,8 @@
     playBtn.addEventListener('click', togglePlay);
     pauseBtn.addEventListener('click', pausePlay);
     resetBtn.addEventListener('click', resetScroll);
-    var speedSlider = document.getElementById('speedSlider');
-    speedSlider.addEventListener('input', function() { setSpeed(speedSlider.value); });
+    document.getElementById('speedDown').addEventListener('click', function() { setSpeed(currentSpeed - 1); });
+    document.getElementById('speedUp').addEventListener('click', function() { setSpeed(currentSpeed + 1); });
     fontSizeSlider.addEventListener('input', () => setFontSize(fontSizeSlider.value));
     floatBtn.addEventListener('click', toggleFloat);
 
