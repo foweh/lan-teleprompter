@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>智能提词器</title>
   <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
   <style>
     /* ===== 全局重置 & 字体 ===== */
     * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -351,7 +350,6 @@
       <span id="stepDisplay">2 px</span>
     </label>
     <button id="fullscreenBtn">⛶ 全屏</button>
-    <button id="qrBtn">📱 二维码</button>
     <button id="voiceBtn">🎙 跟读</button>
     <select id="fileSelect" title="选择文稿"></select>
     <button id="importBtn">📂 导入TXT</button>
@@ -906,21 +904,6 @@
     fontSizeSlider.addEventListener('input', () => setFontSize(fontSizeSlider.value));
 
     // === 全屏按钮 ===
-    // === 二维码按钮 ===
-    document.getElementById('qrBtn').addEventListener('click', function() {
-      fetch('/api/password').then(function(r) { return r.json(); }).then(function(d) {
-        var url = window.location.origin + window.location.pathname;
-        var qrDiv = document.createElement('div');
-        qrDiv.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,0.9);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;';
-        qrDiv.innerHTML = '<div style="background:#fff;padding:16px;border-radius:16px;"><div id="qrCode"></div></div>' +
-          '<div style="color:#ccc;font-size:15px;">🔑 今日密码: <b style="color:#facc15;font-size:22px;">' + d.password + '</b></div>' +
-          '<button style="background:rgba(255,255,255,0.1);border:none;color:#fff;padding:10px 30px;border-radius:20px;font-size:15px;cursor:pointer;">关闭</button>';
-        document.body.appendChild(qrDiv);
-        new QRCode(document.getElementById('qrCode'), { text: url, width: 200, height: 200 });
-        qrDiv.querySelector('button').onclick = function() { qrDiv.remove(); };
-      });
-    });
-
     document.getElementById('fullscreenBtn').addEventListener('click', function() {
       if (document.fullscreenElement) {
         document.exitFullscreen();
