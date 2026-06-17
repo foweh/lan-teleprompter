@@ -129,7 +129,6 @@
       cursor: pointer;
     }
     .control-bar select option { background: #1a1a2e; }
-    .float-btn { background: #2d2d4a; }
 
     /* ===== 遥控器模式（手机默认） ===== */
     .mode-control {
@@ -243,42 +242,6 @@
       .mode-control { display: none !important; }
     }
 
-    /* ===== 悬浮窗模式 ===== */
-    .floating {
-      position: fixed !important;
-      top: 20px;
-      left: 20px;
-      width: 400px;
-      height: 300px;
-      border-radius: 20px;
-      background: rgba(15, 15, 26, 0.92);
-      backdrop-filter: blur(20px);
-      box-shadow: 0 20px 60px rgba(0,0,0,0.8);
-      border: 1px solid rgba(255,255,255,0.08);
-      z-index: 9999;
-      resize: both;
-      overflow: hidden;
-      display: flex;
-      flex-direction: column;
-    }
-    .floating .scroll-area { flex: 1; padding: 10px; }
-    .floating #textDisplay {
-      font-size: 24px;
-      max-height: none;
-      background: transparent;
-      padding: 10px;
-    }
-    .floating .control-bar { display: none; }
-    .floating::before {
-      content: '⇱';
-      position: absolute;
-      top: 4px;
-      right: 10px;
-      color: rgba(255,255,255,0.2);
-      font-size: 18px;
-      cursor: move;
-    }
-
     .hidden { display: none !important; }
 
     /* 提词板宽度拖拽手柄 */
@@ -387,7 +350,6 @@
       <input type="range" id="stepSlider" min="1" max="30" step="1" value="2" style="width:60px" />
       <span id="stepDisplay">2 px</span>
     </label>
-    <button id="floatBtn" class="float-btn">🪟 悬浮</button>
     <button id="fullscreenBtn">⛶ 全屏</button>
     <button id="qrBtn">📱 二维码</button>
     <button id="voiceBtn">🎙 跟读</button>
@@ -436,7 +398,6 @@
   const resetBtn = document.getElementById('resetBtn');
   const fontSizeSlider = document.getElementById('fontSizeSlider');
   const fontSizeDisplay = document.getElementById('fontSizeDisplay');
-  const floatBtn = document.getElementById('floatBtn');
   const voiceBtn = document.getElementById('voiceBtn');
   const fileSelect = document.getElementById('fileSelect');
   const importBtn = document.getElementById('importBtn');
@@ -454,7 +415,6 @@
   let scrollPosition = 0;
   let scrollStep = 2; // 长按连续滚动每帧移动像素数（1-30 px/帧）
   let scrollDirection = 0;  // -1=上滚, 0=停, 1=下滚（长按连续模式）
-  let isFloating = false;
   let scripts = [];
   let currentScriptId = null;
   let ws = null;
@@ -702,42 +662,6 @@
     recognition.onend = () => { if (isListening) { try { recognition.start(); } catch (e) {} } };
   }
 
-  // ---------- 悬浮模式 ----------
-  function toggleFloat() {
-    const display = document.getElementById('displayMode');
-    if (isFloating) {
-      display.classList.remove('floating');
-      display.style.position = ''; display.style.width = ''; display.style.height = '';
-      display.style.top = ''; display.style.left = ''; display.style.zIndex = '';
-      isFloating = false;
-      floatBtn.textContent = '🪟 悬浮';
-    } else {
-      display.classList.add('floating');
-      display.style.position = 'fixed'; display.style.width = '400px'; display.style.height = '300px';
-      display.style.top = '20px'; display.style.left = '20px'; display.style.zIndex = '9999';
-      makeDraggable(display);
-      isFloating = true;
-      floatBtn.textContent = '🪟 退出悬浮';
-    }
-  }
-
-  function makeDraggable(el) {
-    let isDragging = false, startX, startY, origX, origY;
-    el.addEventListener('mousedown', (e) => {
-      if (e.target.tagName === 'BUTTON' || e.target.closest('.control-bar')) return;
-      isDragging = true; startX = e.clientX; startY = e.clientY;
-      const rect = el.getBoundingClientRect(); origX = rect.left; origY = rect.top;
-      document.addEventListener('mousemove', onMove); document.addEventListener('mouseup', onUp);
-      e.preventDefault();
-    });
-    function onMove(e) {
-      if (!isDragging) return;
-      el.style.left = (origX + e.clientX - startX) + 'px';
-      el.style.top = (origY + e.clientY - startY) + 'px';
-    }
-    function onUp() { isDragging = false; document.removeEventListener('mousemove', onMove); document.removeEventListener('mouseup', onUp); }
-  }
-
   // ---------- 导入文稿（TXT + DOCX） ----------
   function importFile() {
     const input = fileInput;
@@ -848,7 +772,6 @@
           if (data.id === currentScriptId) loadScript(data.id);
         }
         break;
-      case 'float': toggleFloat(); break;
       case 'voiceToggle':
         if (voiceBtn) voiceBtn.click();
         break;
@@ -981,7 +904,6 @@
       }
     })();
     fontSizeSlider.addEventListener('input', () => setFontSize(fontSizeSlider.value));
-    floatBtn.addEventListener('click', toggleFloat);
 
     // === 全屏按钮 ===
     // === 二维码按钮 ===
