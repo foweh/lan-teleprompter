@@ -295,6 +295,10 @@
       <input type="range" id="fontSizeSlider" min="20" max="80" step="2" value="48" />
       <span id="fontSizeDisplay">48</span>
     </label>
+    <label>步长
+      <input type="range" id="stepSlider" min="1" max="20" step="1" value="3" style="width:60px" />
+      <span id="stepDisplay">3%</span>
+    </label>
     <button id="floatBtn" class="float-btn">🪟 悬浮</button>
     <button id="voiceBtn">🎙 跟读</button>
     <select id="fileSelect" title="选择文稿"></select>
@@ -355,6 +359,7 @@
   let currentFontSize = 48;
   let scrollInterval = null;
   let scrollPosition = 0;
+  let scrollStep = 0.03;  // 手机箭头每次滚动的步长（0.01~0.20）
   let isFloating = false;
   let scripts = [];
   let currentScriptId = null;
@@ -402,6 +407,7 @@
         currentScriptId = data.currentScriptId || null;
         currentSpeed = data.speed || 1.0;
         currentFontSize = data.fontSize || 48;
+        scrollStep = data.step || 0.03;
       } catch (e) {}
     }
     if (scripts.length === 0) {
@@ -417,7 +423,7 @@
 
   function saveToStorage() {
     localStorage.setItem('teleprompter_data', JSON.stringify({
-      scripts, currentScriptId, speed: currentSpeed, fontSize: currentFontSize
+      scripts, currentScriptId, speed: currentSpeed, fontSize: currentFontSize, step: scrollStep
     }));
   }
 
@@ -734,12 +740,12 @@
         break;
       case 'scrollUp':
         // 手机遥控：向上滚动（文字向下移动 → 回到前面的内容）
-        scrollPosition = Math.max(0, scrollPosition - 0.05);
+        scrollPosition = Math.max(0, scrollPosition - scrollStep);
         updateScroll();
         break;
       case 'scrollDown':
         // 手机遥控：向下滚动（文字向上移动 → 看后面的内容）
-        scrollPosition = Math.min(1, scrollPosition + 0.05);
+        scrollPosition = Math.min(1, scrollPosition + scrollStep);
         updateScroll();
         break;
     }
@@ -770,6 +776,19 @@
     speedSlider.addEventListener('input', () => setSpeed(speedSlider.value));
     fontSizeSlider.addEventListener('input', () => setFontSize(fontSizeSlider.value));
     floatBtn.addEventListener('click', toggleFloat);
+
+    // === 步长滑块 ===
+    const stepSlider = document.getElementById('stepSlider');
+    const stepDisplay = document.getElementById('stepDisplay');
+    stepSlider.value = Math.round(scrollStep * 100);
+    stepDisplay.textContent = Math.round(scrollStep * 100) + '%';
+    stepSlider.addEventListener('input', () => {
+      scrollStep = parseInt(stepSlider.value) / 100;
+      stepDisplay.textContent = stepSlider.value + '%';
+      saveToStorage();
+      sendCommand({ type: 'sync', scriptId: currentScriptId, speed: currentSpeed, playing: isPlaying, position: scrollPosition, step: scrollStep });
+    });
+
     importBtn.addEventListener('click', () => importFile());
     fileSelect.addEventListener('change', () => loadScript(fileSelect.value));
 
