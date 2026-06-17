@@ -296,8 +296,8 @@
       <span id="fontSizeDisplay">48</span>
     </label>
     <label>步长
-      <input type="range" id="stepSlider" min="1" max="20" step="1" value="3" style="width:60px" />
-      <span id="stepDisplay">3%</span>
+      <input type="range" id="stepSlider" min="1" max="50" step="1" value="5" style="width:60px" />
+      <span id="stepDisplay">0.5%</span>
     </label>
     <button id="floatBtn" class="float-btn">🪟 悬浮</button>
     <button id="voiceBtn">🎙 跟读</button>
@@ -359,7 +359,7 @@
   let currentFontSize = 48;
   let scrollInterval = null;
   let scrollPosition = 0;
-  let scrollStep = 0.03;  // 手机箭头每次滚动的步长（0.01~0.20）
+  let scrollStep = 0.005; // 手机箭头每次滚动的步长（0.1%~5%，除以1000）
   let isFloating = false;
   let scripts = [];
   let currentScriptId = null;
@@ -407,7 +407,7 @@
         currentScriptId = data.currentScriptId || null;
         currentSpeed = data.speed || 1.0;
         currentFontSize = data.fontSize || 48;
-        scrollStep = data.step || 0.03;
+        scrollStep = data.step || 0.005;
       } catch (e) {}
     }
     if (scripts.length === 0) {
@@ -780,11 +780,11 @@
     // === 步长滑块 ===
     const stepSlider = document.getElementById('stepSlider');
     const stepDisplay = document.getElementById('stepDisplay');
-    stepSlider.value = Math.round(scrollStep * 100);
-    stepDisplay.textContent = Math.round(scrollStep * 100) + '%';
+    stepSlider.value = Math.round(scrollStep * 1000);
+    stepDisplay.textContent = (scrollStep * 100).toFixed(1) + '%';
     stepSlider.addEventListener('input', () => {
-      scrollStep = parseInt(stepSlider.value) / 100;
-      stepDisplay.textContent = stepSlider.value + '%';
+      scrollStep = parseInt(stepSlider.value) / 1000;
+      stepDisplay.textContent = (scrollStep * 100).toFixed(1) + '%';
       saveToStorage();
       sendCommand({ type: 'sync', scriptId: currentScriptId, speed: currentSpeed, playing: isPlaying, position: scrollPosition, step: scrollStep });
     });
