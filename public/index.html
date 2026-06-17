@@ -450,8 +450,8 @@
     }
     currentScriptId = id;
     textDisplay.textContent = script.content;
+    textDisplay.scrollTop = 0;
     scrollPosition = 0;
-    updateScroll();
     saveToStorage();
     populateFileSelects();
     sendCommand({ type: 'loadScript', id: currentScriptId });
@@ -460,17 +460,13 @@
     if (el) { el.textContent = script.title ? '📄 ' + script.title : ''; }
   }
 
-  // ---------- 滚动控制 ----------
+  // ---------- 滚动控制（使用原生 scrollTop，可靠且流畅） ----------
   function updateScroll() {
-    const area = document.getElementById('scrollArea');
     const text = textDisplay;
-    if (!area || !text) return;
-    const areaHeight = area.clientHeight;
-    const textHeight = text.scrollHeight;
-    if (textHeight <= areaHeight) { text.style.transform = 'translateY(0px)'; return; }
-    const maxScroll = textHeight - areaHeight;
-    const offset = scrollPosition * maxScroll;
-    text.style.transform = 'translateY(-' + offset + 'px)';
+    if (!text) return;
+    const maxScroll = text.scrollHeight - text.clientHeight;
+    if (maxScroll <= 0) return;
+    text.scrollTop = Math.round(scrollPosition * maxScroll);
   }
 
   function startAutoScroll() {
